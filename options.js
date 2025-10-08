@@ -2,8 +2,8 @@ document.addEventListener("DOMContentLoaded", restore);
 document.getElementById("save").addEventListener("click", save);
 
 const DEFAULT_SETTINGS = {
-  delay: 10,
-  blacklist: ["*.unbl.ink", "moz-extension://"],
+  delay: 7,
+  blacklist: ["*.unbl.ink", "moz-extension://", "*.google.com", "gmail.com", "*.chatgpt.com", "*.ebay.com", "*.amazon.com"],
   paused: false,
 };
 
