@@ -3,8 +3,17 @@ document.getElementById("save").addEventListener("click", save);
 
 const DEFAULT_SETTINGS = {
   delay: 7,
-  blacklist: ["*.unbl.ink", "moz-extension://", "*.google.com", "gmail.com", "*.chatgpt.com", "*.ebay.com", "*.amazon.com"],
+  blacklist: [
+    "*.unbl.ink",
+    "moz-extension://",
+    "*.google.com",
+    "gmail.com",
+    "*.chatgpt.com",
+    "*.ebay.com",
+    "*.amazon.com",
+  ],
   paused: false,
+  siteDelays: { "readscomisconline.ru": 1 },
 };
 
 function restore() {
