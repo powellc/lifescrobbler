@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "LifeScrobbler",
-  "version": "2.0.2",
+  "version": "3.0.0",
   "description": "Scrobble visited pages to life.lab.unbl.ink after a delay, skipping blacklisted or paused tabs.",
   "permissions": [
     "tabs",
