@@ -85,7 +85,6 @@ browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   const url = encodeURIComponent(tab.url);
   updateIcon("wait");
 
-  if (activeTabs.has(tabId)) clearTimeout(activeTabs.get(tabId));
   const siteDelay = getDelayForUrl(url, await getSettings());
 
   if (activeTabs.has(tabId)) clearTimeout(activeTabs.get(tabId));
