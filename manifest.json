@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "LifeScrobbler",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Scrobbles visited URLs to a configurable endpoint after a delay.",
   "permissions": [
     "tabs",
@@ -29,5 +29,17 @@
     "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{b68baee5-0684-4b5a-a606-7f7aa25f6809}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["browsingActivity"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
   }
 }

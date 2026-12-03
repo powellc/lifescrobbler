@@ -1,8 +1,9 @@
 const DEFAULT_SETTINGS = {
   delaySeconds: 7,
-  scrobbleBaseUrl: "https://life.lab.unbl.ink",
+  scrobbleBaseUrl: "https://vrobbler.apps.onec.me",
   blacklist: [
     "*.unbl.ink",
+    "*.onec.me",
     "moz-extension://",
     "*.google.com",
     "gmail.com",
@@ -20,6 +21,5 @@ const DEFAULT_SETTINGS = {
   ],
   paused: false,
   siteDelays: {
-      "readcomicsonline.ru": 1
   }
 };

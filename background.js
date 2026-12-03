@@ -4,6 +4,9 @@
 const activeTabs = new Map();   // tabId -> timeout
 const currentURLs = new Map();  // tabId -> current URL
 const pausedTabs = new Set();   // tabId -> paused state
+const activeTabByWindow = new Map(); // windowId -> active tabId
+const startedTabs = new Set();  // tabIds with a start already sent
+let focusedWindowId = null;
 
 // ---------------------------------------------------------------------------
 // Utility helpers
@@ -17,9 +20,9 @@ async function getSettings() {
 
 function updateIcon(tabId, state) {
   const icons = {
-    paused: "icons/icon-paused.png",
-    wait: "icons/icon-wait.png",
-    scrobbled: "icons/icon-scrobbled.png"
+    paused: "icons/pause.png",
+    wait: "icons/wait.png",
+    scrobbled: "icons/check.png"
   };
   const path = icons[state] || "icons/icon-32.png";
   browser.browserAction.setIcon({ tabId, path });
@@ -76,6 +79,15 @@ function getDelayForUrl(url, settings) {
   return settings.delaySeconds;
 }
 
+function isScrobbleable(url) {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Scrobbling functions
 // ---------------------------------------------------------------------------
@@ -103,6 +115,41 @@ async function scrobbleStop(url, baseUrl) {
   }
 }
 
+// Cancel a pending start and end the scrobble for a tab, if one is open.
+async function stopTab(tabId, url, settings) {
+  const timeout = activeTabs.get(tabId);
+  if (timeout) {
+    clearTimeout(timeout);
+    activeTabs.delete(tabId);
+  }
+  if (!startedTabs.delete(tabId)) return;
+  if (!url || !isScrobbleable(url) || isBlacklisted(url, settings.blacklist)) {
+    return;
+  }
+  await scrobbleStop(url, settings.scrobbleBaseUrl);
+}
+
+// Start a scrobble after the configured delay, unless one is pending or open.
+function scheduleStart(tabId, url, referrer, settings) {
+  if (!isScrobbleable(url)) return;
+  if (settings.paused || pausedTabs.has(tabId)) return;
+  if (isBlacklisted(url, settings.blacklist)) return;
+  if (activeTabs.has(tabId) || startedTabs.has(tabId)) return;
+
+  const siteDelay = getDelayForUrl(url, settings);
+  const timeout = setTimeout(() => {
+    // A newer navigation or a stop may have replaced this timer.
+    if (activeTabs.get(tabId) !== timeout) return;
+    activeTabs.delete(tabId);
+    startedTabs.add(tabId);
+    scrobbleStart(url, settings.scrobbleBaseUrl, referrer);
+    updateIcon(tabId, "scrobbled");
+    setTimeout(() => updateIcon(tabId, "wait"), 3000);
+  }, siteDelay * 1000);
+
+  activeTabs.set(tabId, timeout);
+}
+
 // ---------------------------------------------------------------------------
 // Event handlers
 // ---------------------------------------------------------------------------
@@ -116,39 +163,61 @@ browser.webNavigation.onCommitted.addListener(async (details) => {
   currentURLs.set(tabId, newUrl);
 
   const settings = await getSettings();
-  const { paused, blacklist, scrobbleBaseUrl } = settings;
 
-  // Skip if paused or blacklisted
-  if (paused || pausedTabs.has(tabId) || isBlacklisted(newUrl, blacklist)) return;
-
-  // Stop previous URL first (if valid)
-  if (prevUrl && !isBlacklisted(prevUrl, blacklist)) {
-    scrobbleStop(prevUrl, scrobbleBaseUrl);
-  }
-
-  // Schedule start scrobble
-  const siteDelay = getDelayForUrl(newUrl, settings);
-  if (activeTabs.has(tabId)) clearTimeout(activeTabs.get(tabId));
-
-  const timeout = setTimeout(() => {
-    scrobbleStart(newUrl, scrobbleBaseUrl, prevUrl);
-    updateIcon(tabId, "scrobbled");
-    setTimeout(() => updateIcon(tabId, "wait"), 3000);
-  }, siteDelay * 1000);
-
-  activeTabs.set(tabId, timeout);
+  // End the previous page even when the new URL is skipped.
+  await stopTab(tabId, prevUrl, settings);
+  scheduleStart(tabId, newUrl, prevUrl, settings);
 });
 
 // Handle tab close (send stop)
 browser.tabs.onRemoved.addListener(async (tabId) => {
   const url = currentURLs.get(tabId);
-  if (!url) return;
+  for (const [windowId, activeId] of activeTabByWindow) {
+    if (activeId === tabId) activeTabByWindow.delete(windowId);
+  }
   const settings = await getSettings();
-  const { blacklist, scrobbleBaseUrl } = settings;
-  if (isBlacklisted(url, blacklist)) return;
-  scrobbleStop(url, scrobbleBaseUrl);
-  activeTabs.delete(tabId);
+  await stopTab(tabId, url, settings);
   currentURLs.delete(tabId);
+});
+
+// Handle a tab becoming active: stop the tab it replaced, then resume this one
+browser.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  const previousTabId = activeTabByWindow.get(windowId);
+  activeTabByWindow.set(windowId, tabId);
+
+  const settings = await getSettings();
+
+  if (previousTabId !== undefined && previousTabId !== tabId) {
+    await stopTab(previousTabId, currentURLs.get(previousTabId), settings);
+  }
+
+  // A tab in an unfocused window is not being viewed.
+  if (focusedWindowId !== null && windowId !== focusedWindowId) return;
+
+  scheduleStart(tabId, currentURLs.get(tabId), null, settings);
+});
+
+// Stop the active tab when its window loses focus; resume it on focus gain.
+browser.windows.onFocusChanged.addListener(async (windowId) => {
+  const previousWindowId = focusedWindowId;
+  focusedWindowId = windowId;
+  if (previousWindowId === windowId) return;
+
+  const settings = await getSettings();
+
+  if (previousWindowId !== null && previousWindowId !== windowId) {
+    const previousTabId = activeTabByWindow.get(previousWindowId);
+    if (previousTabId !== undefined) {
+      await stopTab(previousTabId, currentURLs.get(previousTabId), settings);
+    }
+  }
+
+  if (windowId === browser.windows.WINDOW_ID_NONE) return;
+
+  const activeTabId = activeTabByWindow.get(windowId);
+  if (activeTabId !== undefined) {
+    scheduleStart(activeTabId, currentURLs.get(activeTabId), null, settings);
+  }
 });
 
 // Toggle pause via toolbar icon click
@@ -166,8 +235,20 @@ browser.browserAction.onClicked.addListener(async (tab) => {
   await browser.storage.local.set({ pausedTabs: Array.from(pausedTabs) });
 });
 
-// Restore paused tabs on startup
-(async function restorePausedTabs() {
+// Restore paused and active tabs on startup
+(async function restoreState() {
   const data = await browser.storage.local.get({ pausedTabs: [] });
   for (const tabId of data.pausedTabs) pausedTabs.add(tabId);
+
+  const activeTabsList = await browser.tabs.query({ active: true });
+  for (const tab of activeTabsList) {
+    activeTabByWindow.set(tab.windowId, tab.id);
+  }
+
+  try {
+    const focusedWindow = await browser.windows.getLastFocused();
+    focusedWindowId = focusedWindow.id;
+  } catch {
+    focusedWindowId = null;
+  }
 })();

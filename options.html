@@ -1,21 +1,192 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Life Scrobbler Options</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LifeScrobbler Settings</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --muted: color-mix(in srgb, currentColor 60%, transparent);
+        --border: color-mix(in srgb, currentColor 25%, transparent);
+        --ok: #1a7f37;
+        --error: #c62828;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        margin: 0 auto;
+        max-width: 640px;
+        padding: 24px 20px 40px;
+      }
+      h1 {
+        font-size: 1.35rem;
+        margin: 0 0 4px;
+      }
+      .lede {
+        color: var(--muted);
+        margin: 0 0 24px;
+      }
+      fieldset {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        margin: 0 0 16px;
+        padding: 14px 16px 16px;
+      }
+      legend {
+        font-weight: 600;
+        padding: 0 6px;
+      }
+      .field + .field {
+        margin-top: 14px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .hint {
+        display: block;
+        color: var(--muted);
+        font-weight: 400;
+        margin-top: 2px;
+      }
+      input,
+      textarea {
+        width: 100%;
+        padding: 7px 9px;
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+      }
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+        outline-offset: 1px;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 88px;
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        padding: 8px 18px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        color: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        background: color-mix(in srgb, currentColor 14%, transparent);
+      }
+      #status {
+        margin: 0;
+        min-height: 1.4em;
+        font-weight: 600;
+      }
+      #status.ok {
+        color: var(--ok);
+      }
+      #status.error {
+        color: var(--error);
+      }
+      .note {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 18px 0 0;
+      }
+    </style>
   </head>
   <body>
-    <h2>Life Scrobbler Settings</h2>
-    <label>Delay (seconds): <input id="delay" type="number" min="1" /></label>
-    <br /><br />
-    <label>Custom per-site delays (domain = seconds):</label><br />
-    <textarea id="siteDelays" rows="4" cols="40"></textarea>
-    <br /><br />
-    <label>Blacklist (one per line):</label><br />
-    <textarea id="blacklist" rows="6" cols="40"></textarea>
-    <br /><br />
-    <button id="save">Save</button>
-    <p id="status"></p>
+    <h1>LifeScrobbler</h1>
+    <p class="lede">
+      Visited URLs are sent to the scrobble endpoint after each delay.
+    </p>
+
+    <fieldset>
+      <legend>Scrobbling</legend>
+      <div class="field">
+        <label for="scrobbleBaseUrl">Scrobble endpoint</label>
+        <input
+          id="scrobbleBaseUrl"
+          type="url"
+          placeholder="https://vrobbler.example.com"
+          spellcheck="false"
+        />
+        <span class="hint">
+          Base URL including any path, for example
+          <code>https://host/scrobbles</code>. The extension appends
+          <code>/?scrobble_url=…</code>.
+        </span>
+      </div>
+      <div class="field">
+        <label for="delay">Delay before scrobbling (seconds)</label>
+        <input id="delay" type="number" min="1" step="1" />
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Per-site delays</legend>
+      <div class="field">
+        <label for="siteDelays">Domain overrides</label>
+        <textarea
+          id="siteDelays"
+          rows="4"
+          spellcheck="false"
+          placeholder="example.com=1"
+        ></textarea>
+        <span class="hint">
+          One <code>domain=seconds</code> pair per line. A hostname that
+          contains the domain uses that delay.
+        </span>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Blacklist</legend>
+      <div class="field">
+        <label for="blacklist">Skipped URLs</label>
+        <textarea
+          id="blacklist"
+          rows="6"
+          spellcheck="false"
+          placeholder="*.example.com"
+        ></textarea>
+        <span class="hint">
+          One entry per line. Supports wildcards
+          (<code>*.example.com</code>), plain substrings, and
+          <code>/regex/</code>.
+        </span>
+      </div>
+    </fieldset>
+
+    <div class="row">
+      <button id="save" type="button">Save settings</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </div>
+    <p class="note">
+      Settings are stored locally in Firefox. Nothing is sent until a page
+      passes the delay and is not blacklisted.
+    </p>
+
+    <script src="shared_settings.js"></script>
     <script src="options.js"></script>
   </body>
 </html>
