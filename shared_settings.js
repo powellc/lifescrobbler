@@ -19,6 +19,11 @@ const DEFAULT_SETTINGS = {
     "*.service",
     "*.todoist.com",
   ],
+  noStop: [
+    "*.youtube.com",
+    "*.batcave.biz",
+    "*.readcomicsonline.ru",
+  ],
   paused: false,
   siteDelays: {
   }

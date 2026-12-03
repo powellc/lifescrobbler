@@ -177,6 +177,24 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>Keep scrobbles running</legend>
+      <div class="field">
+        <label for="noStop">URLs that never auto-stop</label>
+        <textarea
+          id="noStop"
+          rows="4"
+          spellcheck="false"
+          placeholder="*.example.com"
+        ></textarea>
+        <span class="hint">
+          One entry per line, same syntax as the blacklist. A matching page
+          keeps its scrobble when you switch tabs or the window loses focus.
+          Navigating away in the tab or closing it still stops the scrobble.
+        </span>
+      </div>
+    </fieldset>
+
     <div class="row">
       <button id="save" type="button">Save settings</button>
       <p id="status" role="status" aria-live="polite"></p>

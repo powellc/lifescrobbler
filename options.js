@@ -11,6 +11,7 @@ function restore() {
   browser.storage.local.get(DEFAULT_SETTINGS, (items) => {
     document.getElementById("delay").value = items.delaySeconds;
     document.getElementById("blacklist").value = items.blacklist.join("\n");
+    document.getElementById("noStop").value = (items.noStop || []).join("\n");
     document.getElementById("scrobbleBaseUrl").value = items.scrobbleBaseUrl;
     document.getElementById("siteDelays").value = Object.entries(
       items.siteDelays || {},
@@ -56,6 +57,12 @@ function save() {
     .map((entry) => entry.trim())
     .filter(Boolean);
 
+  const noStop = document
+    .getElementById("noStop")
+    .value.split("\n")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
   const siteDelays = {};
   for (const line of document.getElementById("siteDelays").value.split("\n")) {
     const [domain, seconds] = line.split("=");
@@ -67,7 +74,7 @@ function save() {
   }
 
   browser.storage.local.set(
-    { delaySeconds, blacklist, scrobbleBaseUrl, siteDelays },
+    { delaySeconds, blacklist, noStop, scrobbleBaseUrl, siteDelays },
     () => {
       setStatus("Settings saved.", "ok");
       setTimeout(() => setStatus(""), 1500);

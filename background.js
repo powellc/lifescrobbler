@@ -28,14 +28,12 @@ function updateIcon(tabId, state) {
   browser.browserAction.setIcon({ tabId, path });
 }
 
-// Enhanced blacklist matcher with wildcard and regex support
-function isBlacklisted(url, blacklist) {
+// Enhanced pattern matcher with wildcard and regex support
+function matchesPatterns(url, patterns) {
   try {
     const { hostname, href } = new URL(url);
-    const extraBlacklist = ["moz-extension://"]; // always skipped
-    const combined = [...blacklist, ...extraBlacklist];
 
-    return combined.some(entry => {
+    return (patterns || []).some(entry => {
       if (!entry) return false;
       entry = entry.trim();
 
@@ -62,9 +60,19 @@ function isBlacklisted(url, blacklist) {
       return href.includes(entry);
     });
   } catch (e) {
-    console.warn("isBlacklisted error:", e);
+    console.warn("matchesPatterns error:", e);
     return false;
   }
+}
+
+function isBlacklisted(url, blacklist) {
+  // moz-extension pages are always skipped.
+  return matchesPatterns(url, [...blacklist, "moz-extension://"]);
+}
+
+// Pages that keep their scrobble when the tab or window loses focus.
+function isNoStop(url, settings) {
+  return matchesPatterns(url, settings.noStop);
 }
 
 // Per-site delay override (e.g., amazon.com every 1 second)
@@ -116,7 +124,9 @@ async function scrobbleStop(url, baseUrl) {
 }
 
 // Cancel a pending start and end the scrobble for a tab, if one is open.
-async function stopTab(tabId, url, settings) {
+// reason "view" means the tab lost focus; a no-stop page is left untouched.
+async function stopTab(tabId, url, settings, reason = "navigate") {
+  if (reason === "view" && url && isNoStop(url, settings)) return;
   const timeout = activeTabs.get(tabId);
   if (timeout) {
     clearTimeout(timeout);
@@ -188,7 +198,7 @@ browser.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   const settings = await getSettings();
 
   if (previousTabId !== undefined && previousTabId !== tabId) {
-    await stopTab(previousTabId, currentURLs.get(previousTabId), settings);
+    await stopTab(previousTabId, currentURLs.get(previousTabId), settings, "view");
   }
 
   // A tab in an unfocused window is not being viewed.
@@ -208,7 +218,7 @@ browser.windows.onFocusChanged.addListener(async (windowId) => {
   if (previousWindowId !== null && previousWindowId !== windowId) {
     const previousTabId = activeTabByWindow.get(previousWindowId);
     if (previousTabId !== undefined) {
-      await stopTab(previousTabId, currentURLs.get(previousTabId), settings);
+      await stopTab(previousTabId, currentURLs.get(previousTabId), settings, "view");
     }
   }
 
