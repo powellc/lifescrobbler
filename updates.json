@@ -4,7 +4,7 @@
       "updates": [
         {
           "version": "4.0.3",
-          "update_link": "https://github.com/powellc/lifescrobbler/releases/download/v4.0.3/lifescrobbler-4.0.3.xpi",
+          "update_link": "https://raw.githubusercontent.com/powellc/lifescrobbler/main/dist/lifescrobbler-4.0.3.xpi",
           "update_hash": "sha256:d5a7664447316b8ea48e0d82d3063e1c07061399e0e7f32c8767a5c6ff17f606"
         }
       ]
