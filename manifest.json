@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "LifeScrobbler",
-  "version": "4.0.2",
+  "version": "4.0.3",
   "description": "Scrobbles visited URLs to a configurable endpoint after a delay.",
   "permissions": [
     "tabs",
@@ -33,6 +33,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "{b68baee5-0684-4b5a-a606-7f7aa25f6809}",
+      "update_url": "https://raw.githubusercontent.com/powellc/lifescrobbler/main/updates.json",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": ["browsingActivity"]
