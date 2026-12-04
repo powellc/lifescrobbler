@@ -110,6 +110,64 @@ function isSoundCloudPage(url) {
 
 // SoundCloud pages report the player's current track through a content script.
 // Sets keep the page URL, so a page-level start would never name the track.
+const COMIC_READER_HOSTS = ["batcave.biz", "readcomicsonline.ru"];
+
+function isComicReader(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return COMIC_READER_HOSTS.some(
+      (domain) => host === domain || host.endsWith("." + domain)
+    );
+  } catch {
+    return false;
+  }
+}
+
+// The per-issue key. Pages of one issue share it; a series or chapter index
+// has none. batcave keeps the page in the fragment, readcomics in the path.
+function comicIssueKey(url) {
+  if (!isComicReader(url)) return "";
+  try {
+    const parsed = new URL(url);
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    const host = parsed.hostname.toLowerCase();
+    if (host === "batcave.biz" || host.endsWith(".batcave.biz")) {
+      if (parts[0] !== "reader" || parts.length < 3) return "";
+      return `batcave:${parts[1]}:${parts[2]}`;
+    }
+    if (parts[0] !== "comic" || parts.length < 3) return "";
+    return `rco:${parts[1]}:${parts[2]}`;
+  } catch {
+    return "";
+  }
+}
+
+// A comic page change updates the issue's scrobble instead of starting a new
+// one. The server keys the page log by the page number and reuses the row.
+async function handleComicPage(tabId, newUrl, prevUrl, settings) {
+  if (!isComicReader(newUrl)) return false;
+  const key = comicIssueKey(newUrl);
+  const previousKey = prevUrl ? comicIssueKey(prevUrl) : "";
+
+  if (!key) {
+    // A series or chapter index is not reading; end anything still open.
+    await stopTab(tabId, prevUrl, settings);
+    return true;
+  }
+
+  if (previousKey !== key) {
+    await stopTab(tabId, prevUrl, settings);
+  }
+  if (settings.paused || pausedTabs.has(tabId)) return true;
+  if (isBlacklisted(newUrl, settings.blacklist)) return true;
+
+  startedTabs.add(tabId);
+  scrobbleStart(newUrl, settings.scrobbleBaseUrl, prevUrl);
+  updateIcon(tabId, "scrobbled");
+  setTimeout(() => updateIcon(tabId, "wait"), 3000);
+  return true;
+}
+
 function cancelSoundCloudStart(tabId) {
   const timeout = soundcloudTimers.get(tabId);
   if (timeout) clearTimeout(timeout);
@@ -236,9 +294,32 @@ browser.webNavigation.onCommitted.addListener(async (details) => {
 
   const settings = await getSettings();
 
+  if (await handleComicPage(tabId, newUrl, prevUrl, settings)) return;
+
   // End the previous page even when the new URL is skipped.
   await stopTab(tabId, prevUrl, settings);
   scheduleStart(tabId, newUrl, prevUrl, settings);
+});
+
+// batcave keeps the page in the fragment, which does not commit a navigation.
+browser.webNavigation.onReferenceFragmentUpdated.addListener(async (details) => {
+  if (details.frameId !== 0) return;
+  const tabId = details.tabId;
+  const newUrl = details.url;
+  const prevUrl = currentURLs.get(tabId) || null;
+  currentURLs.set(tabId, newUrl);
+  const settings = await getSettings();
+  await handleComicPage(tabId, newUrl, prevUrl, settings);
+});
+
+browser.webNavigation.onHistoryStateUpdated.addListener(async (details) => {
+  if (details.frameId !== 0) return;
+  const tabId = details.tabId;
+  const newUrl = details.url;
+  const prevUrl = currentURLs.get(tabId) || null;
+  currentURLs.set(tabId, newUrl);
+  const settings = await getSettings();
+  await handleComicPage(tabId, newUrl, prevUrl, settings);
 });
 
 // Handle tab close (send stop)
