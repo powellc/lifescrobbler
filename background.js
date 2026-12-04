@@ -6,6 +6,9 @@ const currentURLs = new Map();  // tabId -> current URL
 const pausedTabs = new Set();   // tabId -> paused state
 const activeTabByWindow = new Map(); // windowId -> active tabId
 const startedTabs = new Set();  // tabIds with a start already sent
+const soundcloudTimers = new Map(); // tabId -> pending track start
+const soundcloudTracks = new Map(); // tabId -> track URL already started
+const soundcloudPending = new Map(); // tabId -> track URL waiting for the delay
 let focusedWindowId = null;
 
 // ---------------------------------------------------------------------------
@@ -96,6 +99,60 @@ function isScrobbleable(url) {
   }
 }
 
+function isSoundCloudPage(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "soundcloud.com" || host.endsWith(".soundcloud.com");
+  } catch {
+    return false;
+  }
+}
+
+// SoundCloud pages report the player's current track through a content script.
+// Sets keep the page URL, so a page-level start would never name the track.
+function cancelSoundCloudStart(tabId) {
+  const timeout = soundcloudTimers.get(tabId);
+  if (timeout) clearTimeout(timeout);
+  soundcloudTimers.delete(tabId);
+  soundcloudPending.delete(tabId);
+}
+
+async function stopSoundCloudTrack(tabId, settings) {
+  cancelSoundCloudStart(tabId);
+  const url = soundcloudTracks.get(tabId);
+  if (!url) return;
+  soundcloudTracks.delete(tabId);
+  await scrobbleStop(url, settings.scrobbleBaseUrl);
+}
+
+async function scheduleSoundCloudTrack(tabId, url) {
+  const settings = await getSettings();
+  if (!url || !isScrobbleable(url) || isBlacklisted(url, settings.blacklist)) {
+    await stopSoundCloudTrack(tabId, settings);
+    return;
+  }
+  if (settings.paused || pausedTabs.has(tabId)) {
+    await stopSoundCloudTrack(tabId, settings);
+    return;
+  }
+  if (soundcloudTracks.get(tabId) === url) return;
+  if (soundcloudPending.get(tabId) === url) return;
+
+  await stopSoundCloudTrack(tabId, settings);
+  const delay = getDelayForUrl(url, settings);
+  const timeout = setTimeout(() => {
+    if (soundcloudTimers.get(tabId) !== timeout) return;
+    soundcloudTimers.delete(tabId);
+    soundcloudPending.delete(tabId);
+    soundcloudTracks.set(tabId, url);
+    scrobbleStart(url, settings.scrobbleBaseUrl, currentURLs.get(tabId) || null);
+    updateIcon(tabId, "scrobbled");
+    setTimeout(() => updateIcon(tabId, "wait"), 3000);
+  }, delay * 1000);
+  soundcloudTimers.set(tabId, timeout);
+  soundcloudPending.set(tabId, url);
+}
+
 // ---------------------------------------------------------------------------
 // Scrobbling functions
 // ---------------------------------------------------------------------------
@@ -126,6 +183,10 @@ async function scrobbleStop(url, baseUrl) {
 // Cancel a pending start and end the scrobble for a tab, if one is open.
 // reason "view" means the tab lost focus; a no-stop page is left untouched.
 async function stopTab(tabId, url, settings, reason = "navigate") {
+  // A SoundCloud track keeps playing while the tab is unfocused.
+  if (reason !== "view") {
+    await stopSoundCloudTrack(tabId, settings);
+  }
   if (reason === "view" && url && isNoStop(url, settings)) return;
   const timeout = activeTabs.get(tabId);
   if (timeout) {
@@ -142,6 +203,7 @@ async function stopTab(tabId, url, settings, reason = "navigate") {
 // Start a scrobble after the configured delay, unless one is pending or open.
 function scheduleStart(tabId, url, referrer, settings) {
   if (!isScrobbleable(url)) return;
+  if (isSoundCloudPage(url)) return;
   if (settings.paused || pausedTabs.has(tabId)) return;
   if (isBlacklisted(url, settings.blacklist)) return;
   if (activeTabs.has(tabId) || startedTabs.has(tabId)) return;
@@ -228,6 +290,14 @@ browser.windows.onFocusChanged.addListener(async (windowId) => {
   if (activeTabId !== undefined) {
     scheduleStart(activeTabId, currentURLs.get(activeTabId), null, settings);
   }
+});
+
+// The content script on a SoundCloud page reports the player's current track.
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (!message || message.type !== "soundcloud-track") return;
+  const tabId = sender.tab && sender.tab.id;
+  if (tabId === undefined) return;
+  scheduleSoundCloudTrack(tabId, message.url);
 });
 
 // Toggle pause via toolbar icon click

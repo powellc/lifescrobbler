@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "LifeScrobbler",
-  "version": "4.0.3",
+  "version": "4.0.4",
   "description": "Scrobbles visited URLs to a configurable endpoint after a delay.",
   "permissions": [
     "tabs",
@@ -12,6 +12,13 @@
   "background": {
     "scripts": ["shared_settings.js", "background.js"]
   },
+  "content_scripts": [
+    {
+      "matches": ["*://*.soundcloud.com/*"],
+      "js": ["soundcloud.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "browser_action": {
     "default_icon": {
       "16": "icons/icon-16.png",
