@@ -3,9 +3,9 @@
     "{b68baee5-0684-4b5a-a606-7f7aa25f6809}": {
       "updates": [
         {
-          "version": "4.0.4",
-          "update_link": "https://raw.githubusercontent.com/powellc/lifescrobbler/main/dist/lifescrobbler-4.0.4.xpi",
-          "update_hash": "sha256:260c2bcd0dc74a650315a5f0a050659d64fa3f3b569ed55444052208a63d34c7"
+          "version": "4.0.5",
+          "update_link": "https://raw.githubusercontent.com/powellc/lifescrobbler/main/dist/lifescrobbler-4.0.5.xpi",
+          "update_hash": "sha256:c392960f40fdd77ea0917078f5566f27d65f7232cb819fd8740a081b5903ebde"
         }
       ]
     }
